@@ -1,0 +1,33 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.carhotspot.autojoin'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.carhotspot.autojoin'
+        minSdk 24
+        // Deliberately 28: lets the app turn Wi-Fi on and pick a network directly
+        // (Android 10+ blocks this for apps targeting 29+). Fine for sideloading.
+        targetSdk 28
+        versionCode 1
+        versionName '1.0'
+    }
+
+    buildTypes {
+        release { minifyEnabled false }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+        disable 'ExpiredTargetSdkVersion', 'OldTargetApi'
+    }
+}
