@@ -9,6 +9,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Put files into their folders
+        run: |
+          if [ ! -d app ]; then
+            mkdir -p app/src/main/java/com/carhotspot/autojoin app/src/main/res/drawable
+            mv "build (1).gradle" app/build.gradle
+            mv AndroidManifest.xml app/src/main/
+            mv ic_launcher.xml app/src/main/res/drawable/
+            mv *.java app/src/main/java/com/carhotspot/autojoin/
+          fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,3 +31,4 @@ jobs:
         with:
           name: iPhoneHotspot-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
