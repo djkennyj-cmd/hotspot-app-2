@@ -11,6 +11,8 @@ final class Prefs {
     static String password(Context c) { return sp(c).getString("pass", ""); }
     static boolean preferOverOtherWifi(Context c) { return sp(c).getBoolean("prefer", false); }
     static boolean enabled(Context c) { return sp(c).getBoolean("enabled", false); }
+    static boolean useUsb(Context c) { return sp(c).getBoolean("usb", false); }
+    static void setUseUsb(Context c, boolean on) { sp(c).edit().putBoolean("usb", on).commit(); }
 
     static void save(Context c, String ssid, String pass, boolean prefer) {
         // commit() (not apply()) so the service sees the new values when it starts right after.

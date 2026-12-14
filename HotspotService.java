@@ -10,6 +10,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.hardware.usb.UsbDevice;
+import android.hardware.usb.UsbManager;
 import android.net.wifi.ScanResult;
 import android.net.wifi.SupplicantState;
 import android.net.wifi.WifiConfiguration;
@@ -78,8 +80,18 @@ public class HotspotService extends Service {
 
     private final BroadcastReceiver events = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent intent) {
-            if (WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(intent.getAction())) {
+            String a = intent.getAction();
+            if (WifiManager.SCAN_RESULTS_AVAILABLE_ACTION.equals(a)) {
                 check();          // fresh results: maybe the hotspot just appeared
+            } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(a)) {
+                UsbTether.forget();
+                burst();
+            } else if (UsbTether.ACTION_PERMISSION.equals(a)) {
+                UsbDevice d = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);
+                if (d != null && intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
+                    UsbTether.switchToTethering(HotspotService.this, d, true);
+                }
+                burst();
             } else {
                 burst();          // screen on, Bluetooth connect, etc.
             }
@@ -109,6 +121,9 @@ public class HotspotService extends Service {
         f.addAction(Intent.ACTION_USER_PRESENT);
         f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
         f.addAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
+        f.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+        f.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+        f.addAction(UsbTether.ACTION_PERMISSION);
         registerReceiver(events, f);
     }
 
@@ -130,8 +145,23 @@ public class HotspotService extends Service {
 
     /** @return true if currently connected to the hotspot. */
     private boolean check() {
+        // USB cable first (if turned on): it's faster and charges the phone. Wi-Fi is the fallback.
+        if (Prefs.useUsb(this)) {
+            String link = UsbTether.linkUp();
+            if (link != null) { setStatus("Connected over USB cable"); return true; }
+            UsbDevice d = UsbTether.findIphone(this);
+            if (d != null && UsbTether.driver() != UsbTether.Driver.MISSING) {
+                if (!UsbTether.hasPermission(this, d)) UsbTether.askPermission(this, d, false);
+                else UsbTether.switchToTethering(this, d, false);
+            }
+        }
+
         String target = Prefs.ssid(this);
-        if (target.isEmpty()) { setStatus("Open the app and choose your iPhone hotspot"); return false; }
+        if (target.isEmpty()) {
+            setStatus(Prefs.useUsb(this) ? "Waiting for iPhone on USB (no Wi-Fi hotspot set)"
+                                         : "Open the app and choose your iPhone hotspot");
+            return false;
+        }
 
         if (!wifi.isWifiEnabled()) {
             if (wifi.getWifiState() != WifiManager.WIFI_STATE_ENABLING) wifi.setWifiEnabled(true);

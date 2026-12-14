@@ -37,6 +37,17 @@ so no Android app can see it. To keep it available:
 - Use a simple iPhone name (Settings → General → About → Name) with no apostrophes or
   emoji; iPhones use a curly apostrophe in "Name’s iPhone" which is easy to mistype.
 
+## USB cable mode (experimental)
+Tick **Also use USB cable** in the app, plug the iPhone into the head unit with a data
+cable, and turn on Personal Hotspot. The app switches the iPhone into USB-internet mode;
+tap **Trust** on the iPhone if asked. When the cable link is up the app uses it, and it
+falls back to the Wi-Fi hotspot when it isn't.
+
+This only works if the head unit's Android system includes Apple's USB network driver.
+An app can't add one. Tap **Test USB connection** to get a plain yes/no for your unit.
+On a CC3, wired CarPlay and USB internet can't share the cable: use wireless CarPlay, or
+leave USB mode off.
+
 ## Notes
 - Location/GPS must be switched on in the head unit's settings. Android hides Wi-Fi
   scan results from apps when it's off.

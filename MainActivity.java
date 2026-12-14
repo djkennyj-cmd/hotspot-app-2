@@ -37,7 +37,7 @@ import java.util.TreeSet;
 public class MainActivity extends Activity {
 
     private EditText ssidField, passField;
-    private CheckBox preferBox;
+    private CheckBox preferBox, usbBox;
     private TextView statusView, hintView;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -91,9 +91,23 @@ public class MainActivity extends Activity {
         preferBox.setChecked(Prefs.preferOverOtherWifi(this));
         col.addView(preferBox);
 
+        usbBox = new CheckBox(this);
+        usbBox.setText("Also use USB cable when the iPhone is plugged in (experimental)");
+        usbBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        usbBox.setChecked(Prefs.useUsb(this));
+        usbBox.setOnCheckedChangeListener((v, on) -> {
+            Prefs.setUseUsb(this, on);
+            if (Prefs.enabled(this)) HotspotService.start(this, "usb_toggled");
+        });
+        col.addView(usbBox);
+
         Button save = button("Save & start auto-join");
         save.setOnClickListener(v -> saveAndStart());
         col.addView(save, fullWidth());
+
+        Button usbTest = button("Test USB connection");
+        usbTest.setOnClickListener(v -> testUsb());
+        col.addView(usbTest, fullWidth());
 
         Button battery = button("Keep running in background");
         battery.setOnClickListener(v -> askBatteryExemption());
@@ -119,12 +133,13 @@ public class MainActivity extends Activity {
 
     private void saveAndStart() {
         String ssid = ssidField.getText().toString().trim();
-        if (ssid.isEmpty()) { toast("Enter or pick the hotspot name first"); return; }
         String pass = passField.getText().toString();
-        if (pass.length() < 8) { toast("iPhone hotspot passwords are at least 8 characters"); return; }
+        boolean usbOnly = ssid.isEmpty() && usbBox.isChecked();
+        if (ssid.isEmpty() && !usbOnly) { toast("Enter or pick the hotspot name first"); return; }
+        if (!usbOnly && pass.length() < 8) { toast("iPhone hotspot passwords are at least 8 characters"); return; }
         Prefs.save(this, ssid, pass, preferBox.isChecked());
         HotspotService.start(this, "saved");
-        toast("Auto-join on for \"" + ssid + "\"");
+        toast(usbOnly ? "Auto-join on for USB cable" : "Auto-join on for \"" + ssid + "\"");
     }
 
     private void pickNearby() {
@@ -152,6 +167,30 @@ public class MainActivity extends Activity {
                 .setTitle("Choose your iPhone hotspot")
                 .setItems(items, (d, which) -> ssidField.setText(items[which]))
                 .show();
+    }
+
+    /** Tries the USB connection now and shows a plain yes/no report. */
+    private void testUsb() {
+        android.hardware.usb.UsbDevice d = UsbTether.findIphone(this);
+        if (d != null) {
+            if (!UsbTether.hasPermission(this, d)) {
+                UsbTether.askPermission(this, d, true);
+                toast("Tap OK on the prompt to let the app use the iPhone, then test again");
+                return;
+            }
+            UsbTether.switchToTethering(this, d, false);
+        }
+        toast("Checking USB…");
+        // Give the iPhone and the system a few seconds to bring the connection up.
+        ui.postDelayed(() -> {
+            if (isFinishing()) return;
+            new AlertDialog.Builder(this)
+                    .setTitle("USB connection test")
+                    .setMessage(UsbTether.report(this))
+                    .setPositiveButton("OK", null)
+                    .setNeutralButton("Test again", (dlg, w) -> testUsb())
+                    .show();
+        }, 5000);
     }
 
     private String buildHints() {
